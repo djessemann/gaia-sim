@@ -94,6 +94,34 @@ export function paintTexture(tex, s, layer) {
   tex.ctx.putImageData(tex.img, 0, 0);
 }
 
+// ---- drifting pixel clouds (made once, scrolled over the map) ----
+export function createClouds(seed = 1) {
+  const cw = W * TS, ch = H * TS, c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const x = c.getContext('2d'), img = x.createImageData(cw, ch), d = img.data;
+  let a = seed >>> 0 || 7; const rand = () => { a ^= a << 13; a >>>= 0; a ^= a >> 17; a ^= a << 5; a >>>= 0; return a / 4294967296; };
+  const field = new Float32Array(cw * ch); let amp = 1, tot = 0;
+  for (let o = 0; o < 4; o++) {
+    const gw = 6 << o, gh = Math.max(2, Math.round(gw * ch / cw * 1.6)), g = new Float32Array((gh + 1) * gw);
+    for (let i = 0; i < g.length; i++) g[i] = rand();
+    for (let py = 0; py < ch; py++) {
+      const fy = py / ch * gh, y0 = fy | 0; let ty = fy - y0; ty = ty * ty * (3 - 2 * ty);
+      for (let px = 0; px < cw; px++) {
+        const fx = px / cw * gw, x0 = fx | 0, x1 = (x0 + 1) % gw; let tx = fx - x0; tx = tx * tx * (3 - 2 * tx);
+        const v = (g[y0 * gw + x0] * (1 - tx) + g[y0 * gw + x1] * tx) * (1 - ty) + (g[(y0 + 1) * gw + x0] * (1 - tx) + g[(y0 + 1) * gw + x1] * tx) * ty;
+        field[py * cw + px] += v * amp;
+      }
+    }
+    tot += amp; amp *= 0.5;
+  }
+  for (let i = 0; i < cw * ch; i++) {
+    const v = field[i] / tot, px = i % cw, py = (i / cw) | 0, bay = BAYER[(py & 3) * 4 + (px & 3)] / 16;
+    const k = (v - 0.6) / 0.12;
+    if (k > bay) { d[i * 4] = 236; d[i * 4 + 1] = 242; d[i * 4 + 2] = 250; d[i * 4 + 3] = 255; }
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
 // ---- emoji cache ----
 const emojiCache = new Map();
 function emojiImg(e, size) {
@@ -177,6 +205,28 @@ export function drawFrame(ctx, tex, s, cam, vw, vh, opts) {
       const [sx, sy] = toScreen(wx + 0.5, ty + 0.5);
       ctx.drawImage(img, sx - img._css / 2, sy - img._css / 2, img._css, img._css);
     });
+  }
+  // clouds drift slowly east
+  if (opts.clouds && opts.layer === 'terrain') {
+    ctx.globalAlpha = 0.2;
+    const cox = ox + ((t * 0.18) % W) * z;
+    for (let k = Math.floor(-cox / mw) - 1; cox + k * mw < vw; k++) ctx.drawImage(opts.clouds, cox + k * mw, oy, mw, H * z);
+    ctx.globalAlpha = 1;
+  }
+  // tap ripples
+  if (opts.ripples) for (const r of opts.ripples) {
+    const age = t - r.t0; if (age > 0.7) continue;
+    let wx = r.x; while (wx < x0) wx += W; while (wx > x1) wx -= W;
+    const [sx, sy] = toScreen(wx + 0.5, r.y + 0.5), rad = z * (0.6 + age * (r.big ? 6 : 3));
+    ctx.strokeStyle = `rgba(255,255,255,${(1 - age / 0.7) * 0.8})`; ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(sx - rad), Math.round(sy - rad), Math.round(rad * 2), Math.round(rad * 2));
+  }
+  // brush outline while painting
+  if (opts.brush) {
+    let wx = opts.brush.x; while (wx < x0) wx += W; while (wx > x1) wx -= W;
+    const r = opts.brush.r, [sx, sy] = toScreen(wx - r, opts.brush.y - r);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.strokeRect(sx, sy, (r * 2 + 1) * z, (r * 2 + 1) * z); ctx.setLineDash([]);
   }
   // dust haze after eruptions and impacts
   if (s.dust > 0.03) { ctx.fillStyle = `rgba(150,138,118,${Math.min(0.4, s.dust * 0.45)})`; ctx.fillRect(0, 0, vw, vh); }

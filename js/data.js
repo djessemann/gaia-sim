@@ -40,17 +40,20 @@ export const LIFE = [
 
 export function lifeReqs(next, s) {
   const r = [];
-  const o2 = (v) => r.push({ label: `O₂ ${v}%`, ok: s.o2 >= v });
+  const add = (label, ok, tip) => r.push({ label, ok, tip });
+  const o2 = (v) => add(`O₂ ${v}%`, s.o2 >= v, 'Sea life and plants make oxygen. Spread them with Seed.');
+  const plants = (v) => add(`Plants ${v}%`, s.vegFrac >= v / 100, 'Plants need mild, wet land. Rain and Seed help.');
+  const temp = (lo, hi) => add(hi > 40 ? `${lo}°+` : `${lo}–${hi}°`, s.avgTemp >= lo && s.avgTemp <= hi, s.avgTemp < lo ? 'Too cold. Use Climate → Warm.' : 'Too hot. Use Climate → Cool.');
   switch (next) {
-    case 1: r.push({ label: 'Warm sea', ok: s.warmSea > 0.1 }); r.push({ label: 'Seed the sea', ok: s.seeded }); break;
+    case 1: add('Warm sea', s.warmSea > 0.1, 'The sea must be between 0° and 60° somewhere.'); add('Seed the sea', s.seeded, 'Pick Seed and tap open ocean.'); break;
     case 2: o2(2); break;
     case 3: o2(5); break;
     case 4: o2(8); break;
-    case 5: o2(10); r.push({ label: 'Plants 15%', ok: s.vegFrac >= 0.15 }); break;
-    case 6: o2(12); r.push({ label: 'Plants 30%', ok: s.vegFrac >= 0.30 }); break;
-    case 7: o2(15); r.push({ label: '18°+', ok: s.avgTemp >= 18 }); break;
-    case 8: o2(17); r.push({ label: '8–22°', ok: s.avgTemp >= 8 && s.avgTemp <= 22 }); break;
-    case 9: o2(18); r.push({ label: '5–25°', ok: s.avgTemp >= 5 && s.avgTemp <= 25 }); r.push({ label: 'Life 50%', ok: s.lifeFrac >= 0.5 }); break;
+    case 5: o2(10); add('Land 15%', s.landFrac >= 0.15, 'Raise land with Shape or Erupt.'); plants(15); break;
+    case 6: o2(12); plants(30); break;
+    case 7: o2(15); temp(18, 99); break;
+    case 8: o2(17); temp(8, 22); break;
+    case 9: o2(18); temp(5, 25); add('Life 50%', s.lifeFrac >= 0.5, 'Fill the world with life: Seed, Rain, mild climate.'); break;
   }
   return r;
 }
@@ -121,7 +124,7 @@ export const CHOICES = {
 
 // ---- tools ----
 export const TOOLS = [
-  { id: 'shape', name: 'Shape', cost: 0.6, brush: true, hint: 'Drag to raise land. Switch to Lower to sink it.' },
+  { id: 'shape', name: 'Shape', cost: 0.5, brush: true, hint: 'Drag to raise land. Switch to Lower to sink it.' },
   { id: 'rain', name: 'Rain', cost: 0.5, brush: true, hint: 'Drag to make an area wetter.' },
   { id: 'climate', name: 'Climate', cost: 4, global: true, hint: 'Warm or cool the whole world by changing CO₂.' },
   { id: 'seed', name: 'Seed', cost: 4, tap: true, hint: 'Tap where life can grow.' },
@@ -147,9 +150,9 @@ export const WORLDS = {
     name: 'Aquaria', level: 'Medium', tag: 'A world of ocean. Raise land for life to climb onto.',
     setup: { landFrac: 0.08, solar: 0.98, co2: 520, o2: 3, startYear: 1.1, maxClass: 2, drift: 0.2, seed: 23 },
     goals: [
-      G('Raise land to 25% of the world', (s) => s.landFrac >= 0.25, 'Use Shape and Erupt to build land.'),
+      G('Raise land to 20% of the world', (s) => s.landFrac >= 0.2, 'Use Shape on shallow water, or Erupt.'),
       G('Grow plants on 30% of land', (s) => s.vegFrac >= 0.3, 'Wet, mild land turns green fastest.'),
-      G('Animals walk on land', (s) => s.maxClass >= 5, 'They need 10% O₂ and green land.'),
+      G('Animals walk on land', (s) => s.maxClass >= 5, 'They need 10% O₂, 15% land and green shores.'),
       G('Dinosaurs rise', (s) => s.maxClass >= 7, 'Dinosaurs like it warm: 18° or more.'),
       G('Guide life to thinkers', (s) => s.maxClass >= 9, 'Mammals need a cooler world.'),
     ],

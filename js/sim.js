@@ -227,7 +227,7 @@ function evolve(s, dt) {
   // sea life only needs some warm water somewhere; land life feels the whole climate
   const tooCold = band && (s.maxClass <= 4 ? s.warmSea < 0.04 : s.avgTemp < band[0]);
   const tooHot = band && (s.maxClass <= 4 ? s.warmSea < 0.04 && s.avgTemp > 30 : s.avgTemp > band[1]);
-  if (band && (tooCold || tooHot)) {
+  if (band && !s.civ.on && (tooCold || tooHot)) {
     s.badTime += dt;
     if (s.badTime > 20) {
       s.badTime = 0;
@@ -269,7 +269,8 @@ function goodTownTile(s, i) {
     (b === B.GRASS || b === B.FOREST || b === B.SAVANNA || b === B.WETLAND || b === B.RAIN || b === B.TAIGA);
 }
 function startCiv(s) {
-  const c = s.civ; c.on = true; c.age = 0; c.prog = 0; c.towns = []; c.ending = null;
+  const c = s.civ; c.on = true; c.age = 0; c.prog = 0; c.towns = []; c.ending = null; c.choice = null;
+  c.asked = {}; c.techMul = 1; c.smogMul = 1; c.growMul = 1; c.clearing = false; c.badTime = 0;
   const cands = []; for (let i = 0; i < N; i++) if (goodTownTile(s, i)) cands.push(i);
   cands.sort((a, b) => s.bio[b] - s.bio[a] + (Math.random() - 0.5) * 0.3);
   for (const i of cands) {
@@ -380,7 +381,7 @@ export function applyBrush(s, toolId, x, y, opt) {
   if (!pay(s, t.cost)) return false;
   if (toolId === 'shape') {
     const dir = opt === 'lower' ? -1 : 1;
-    brush(s, x, y, 1, (j, f) => { s.alt[j] = clamp(s.alt[j] + dir * 0.1 * f, -1, 1); });
+    brush(s, x, y, 1, (j, f) => { s.alt[j] = clamp(s.alt[j] + dir * 0.14 * f, -1, 1); });
     s.moistT = 0.4; s.dirtyTerrain = true;
   } else if (toolId === 'rain') {
     brush(s, x, y, 2, (j, f) => { s.rainB[j] = clamp(s.rainB[j] + 0.12 * f, -0.3, 0.6); });
@@ -436,10 +437,11 @@ export function climate(s, dir) {
 // ---- goals ----
 function goals(s) {
   if (s.zen || s.done) return;
+  if (s.goalCool > 0) { s.goalCool -= 0.1; return; }
   const list = WORLDS[s.worldId].goals;
   const g = list[s.goal];
   if (g && g.test(s)) {
-    s.goal++;
+    s.goal++; s.goalCool = 3;
     s.energy = Math.min(s.energyMax, s.energy + 20);
     if (s.goal >= list.length) { s.done = true; s.events.push({ type: 'complete' }); }
     else s.events.push({ type: 'goal', text: g.label });
@@ -469,4 +471,19 @@ export function deserialize(str) {
   s.civ.choice = s.civ.choice || null;
   recomputeMoisture(s); updateTiles(s); summarize(s);
   return s;
+}
+
+// plain-language reason a tile holds little life (for the tile card)
+export function limitReason(s, i) {
+  const b = s.biome[i], t = s.temp[i], water = isWater(b);
+  if (s.maxClass < 1) return water ? (t > 60 ? 'Too hot for life' : t < 0 ? 'Frozen' : 'Ready for first life') : 'No life yet';
+  if (b === B.ICE) return 'Frozen over';
+  if (!water && s.o2 < 2) return 'Land plants need 2% O₂';
+  if (water) return t < -6 ? 'Too cold' : t > 40 ? 'Too hot' : '';
+  if (t < -3) return 'Too cold for plants';
+  if (t > 38) return 'Too hot for plants';
+  const m = clamp(s.moist[i] + s.rainB[i], 0, 1);
+  if (m < 0.25) return 'Too dry. Try Rain';
+  if (b === B.MOUNT || b === B.SNOW) return 'Too high and rocky';
+  return '';
 }
