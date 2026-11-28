@@ -1,0 +1,15 @@
+{
+  "name": "GAIA — a living planet",
+  "short_name": "GAIA",
+  "description": "Shape a world, tune its climate, and guide life from microbes to a civilization.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1626",
+  "theme_color": "#0a1626",
+  "icons": [
+    { "src": "v1/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "v1/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

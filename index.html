@@ -2,20 +2,172 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GAIA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GAIA">
+<meta name="theme-color" content="#0a1626">
+<title>GAIA — a living planet</title>
+<meta name="description" content="Shape a world, tune its climate, and guide life from microbes to a civilization. A calm, pixel-art planet sim for your phone.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GAIA — a living planet">
+<meta property="og:description" content="Shape a world, tune its climate, and guide life from microbes to a civilization.">
+<meta property="og:url" content="https://djessemann.github.io/gaia-sim/">
+<meta property="og:image" content="https://djessemann.github.io/gaia-sim/v1/icons/og-image.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="v1/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="v1/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen&display=swap" rel="stylesheet">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
-         background: #08081c; color: #e8e8ff; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
-  a { color: #8fd3ff; }
+:root {
+  --bg: #0a1626; --panel: rgba(8, 16, 28, 0.92); --panel-solid: #0b1828; --line: #22344a; --line2: #2a3c52;
+  --text: #dfe7f1; --muted: #9aabc0; --dim: #6c7f96;
+  --warm: #ffc45a; --co2: #ff8a6a; --o2: #9fd0ff; --life: #9be07a; --bad: #ff7a6a;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; overscroll-behavior: none; }
+body { font-family: VT323, ui-monospace, monospace; font-size: 20px; line-height: 1.15; -webkit-font-smoothing: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+.lbl { font-family: Silkscreen, ui-monospace, monospace; font-size: 11px; letter-spacing: 0.3px; color: var(--muted); }
+.hidden { display: none !important; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+/* top HUD */
+#top { position: fixed; left: 0; right: 0; top: 0; background: var(--panel); padding: calc(10px + var(--safe-t)) 14px 9px; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+#top .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#era { font-size: 26px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btns { display: flex; gap: 4px; flex: none; }
+.sq { min-width: 44px; height: 40px; border: 1px solid var(--line2); background: none; font-size: 22px; padding: 0 8px; display: flex; align-items: center; justify-content: center; }
+.sq.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+#vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.vital { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vital .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.vital .val { font-size: 22px; line-height: 1; }
+.bar { position: relative; height: 4px; background: var(--line); }
+.bar .band { position: absolute; top: -2px; bottom: -2px; border: 1px solid rgba(223, 231, 241, 0.55); }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
+
+#toast { position: fixed; left: 14px; right: 14px; z-index: 6; pointer-events: none; display: flex; }
+#toast span { background: var(--panel); border-left: 3px solid var(--warm); padding: 4px 10px; font-size: 20px; transition: opacity 0.4s; }
+
+/* inspector */
+#inspect { position: fixed; left: 14px; right: 14px; z-index: 6; background: var(--panel); border: 1px solid var(--line2); padding: 8px 10px; display: flex; gap: 10px; align-items: center; }
+#inspect .ic { font-size: 30px; line-height: 1; width: 36px; text-align: center; }
+#inspect .tx { flex: 1; min-width: 0; }
+#inspect .nm { font-size: 22px; line-height: 1; }
+#inspect .sub { font-size: 18px; color: var(--muted); }
+#inspect button { border: none; background: none; width: 40px; height: 40px; font-size: 22px; color: var(--muted); }
+
+/* bottom HUD */
+#bottom { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); padding: 9px 12px calc(12px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+#goalrow, #nextrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 19px; min-height: 22px; }
+#goalrow .g { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#goalrow button { border: none; background: none; padding: 0 2px; color: var(--muted); font-size: 19px; text-decoration: underline; text-underline-offset: 3px; }
+#nextrow { color: var(--muted); }
+#nextrow .nx { white-space: nowrap; flex: none; }
+#nextrow .reqs { flex-wrap: nowrap !important; overflow: hidden; }
+#nextrow .reqs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.req { font-size: 17px; padding: 0 5px; border: 1px solid var(--line2); }
+.req.ok { color: var(--life); border-color: #35553a; }
+.req.no { color: var(--text); }
+#evobar { height: 3px; background: var(--line); position: relative; margin-top: -4px; }
+#evobar div { position: absolute; left: 0; top: 0; bottom: 0; background: var(--life); }
+#opts { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+#opts .hint { color: var(--muted); font-size: 18px; flex: 1; }
+#opts button { height: 38px; padding: 0 12px; border: 1px solid var(--line2); background: none; font-size: 20px; }
+#opts button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+#layers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#layers button { height: 30px; border: none; background: #13243a; color: var(--muted); font-family: Silkscreen, monospace; font-size: 11px; }
+#layers button.on { background: var(--text); color: var(--bg); }
+#tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+#tools button { height: 62px; border: 1px solid var(--line); background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; position: relative; }
+#tools button img { width: 24px; height: 24px; image-rendering: pixelated; }
+#tools button span { font-size: 18px; line-height: 1; }
+#tools button.on { border-color: var(--text); background: #1a2e48; }
+#tools button.locked { opacity: 0.38; }
+#tools button .cost { position: absolute; top: 2px; right: 4px; font-size: 14px; color: var(--dim); }
+
+/* modal cards */
+#modal { position: fixed; inset: 0; z-index: 20; background: rgba(4, 8, 14, 0.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.card { width: 100%; max-width: 380px; background: var(--panel-solid); border: 1px solid var(--line2); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow: auto; }
+.card .big { font-size: 64px; line-height: 1; text-align: center; padding: 6px 0 2px; }
+.card h2 { margin: 0; font-weight: 400; font-size: 32px; line-height: 1; }
+.card p { margin: 0; font-size: 21px; color: #c4d0de; }
+.card .reqlist { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.card .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.card .actions button { min-height: 46px; border: 1px solid var(--line2); background: none; font-size: 22px; padding: 6px 12px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .actions button.primary { background: var(--text); color: var(--bg); border-color: var(--text); justify-content: center; }
+.card .actions button small { font-size: 17px; color: var(--muted); }
+.card .actions button.primary small { color: #33465c; }
+
+/* report */
+#report { position: fixed; inset: 0; z-index: 15; background: var(--bg); overflow: auto; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); touch-action: pan-y; }
+#report .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+#report h2 { margin: 0; font-weight: 400; font-size: 28px; }
+#charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.chart { border: 1px solid var(--line); padding: 6px 8px 4px; }
+.chart .hd { display: flex; justify-content: space-between; font-size: 19px; }
+.chart canvas { width: 100%; height: 64px; display: block; image-rendering: pixelated; }
+#report section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+#report .dial label { display: flex; justify-content: space-between; font-size: 20px; }
+#report .dial small { color: var(--muted); font-size: 17px; }
+#report input[type=range] { width: 100%; accent-color: var(--warm); height: 28px; margin: 0; touch-action: pan-x; }
+#report .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 19px; color: #c4d0de; }
+
+/* title */
+#title { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end; touch-action: pan-y; }
+#title .shade { position: absolute; inset: 0; background: linear-gradient(rgba(7, 15, 26, 0) 0%, rgba(7, 15, 26, 0.2) 25%, rgba(7, 15, 26, 0.92) 50%); pointer-events: none; }
+#title .inner { position: relative; padding: 0 16px calc(18px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; max-width: 480px; width: 100%; margin: 0 auto; max-height: 100%; overflow: auto; }
+#title h1 { margin: 0; font-weight: 400; font-size: 76px; line-height: 0.9; letter-spacing: 6px; }
+#title .tag { font-size: 22px; color: #c4d0de; margin-bottom: 8px; }
+.world { border: 1px solid var(--line2); background: rgba(8, 16, 28, 0.85); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 56px; }
+.world .n { font-size: 24px; line-height: 1; }
+.world .d { font-size: 17px; color: var(--muted); line-height: 1.05; margin-top: 2px; }
+.world .lv { font-family: Silkscreen, monospace; font-size: 11px; color: var(--muted); flex: none; }
+.world.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.world.primary .d, .world.primary .lv { color: #33465c; }
+#title .links { display: flex; justify-content: space-between; margin-top: 4px; font-size: 19px; }
+#title .links a, #title .links button { color: var(--muted); background: none; border: none; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
-  <main>
-    <h1>GAIA</h1>
-    <p>A new version is on the way.</p>
-    <p><a href="v1/">Play v1</a></p>
-  </main>
+<canvas id="map" aria-label="Planet map"></canvas>
+
+<div id="top" class="hidden">
+  <div class="row">
+    <div style="min-width:0">
+      <div id="era">—</div>
+      <div class="lbl" id="year">YEAR —</div>
+    </div>
+    <div class="btns">
+      <button class="sq" id="btnPause" aria-label="Pause">II</button>
+      <button class="sq" id="btnSpeed" aria-label="Speed">1×</button>
+      <button class="sq" id="btnMenu" aria-label="Menu">≡</button>
+    </div>
+  </div>
+  <div id="vitals"></div>
+</div>
+
+<div id="toast" class="hidden"><span></span></div>
+<div id="inspect" class="hidden"></div>
+
+<div id="bottom" class="hidden">
+  <div id="goalrow"><span class="g"></span><button id="btnHint">hint</button><span id="energy" class="lbl"></span></div>
+  <div id="nextrow"><span class="nx"></span><span class="reqs"></span></div>
+  <div id="evobar"><div></div></div>
+  <div id="opts" class="hidden"></div>
+  <div id="layers" role="tablist" aria-label="Map layer"></div>
+  <div id="tools"></div>
+</div>
+
+<div id="report" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="title" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
