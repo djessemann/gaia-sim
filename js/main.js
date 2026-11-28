@@ -553,7 +553,7 @@ function toTitle() {
   zen.onclick = () => { audioUnlock(); sfx.tap(); confirmNew('genesis', true); }; inner.appendChild(zen);
   const links = el('div', { class: 'links' });
   const help = el('button', {}, 'How to play'); help.onclick = () => { audioUnlock(); openHelp(); };
-  links.append(help, el('a', { href: 'v1/' }, 'Play the original'));
+  links.append(help);
   inner.appendChild(links);
   t.appendChild(inner); t.classList.remove('hidden');
 }
